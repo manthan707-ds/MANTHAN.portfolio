@@ -25,22 +25,46 @@ export default function Cursor({ heroSelector = '#hero' }) {
     window.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('mouseover', onOver);
 
+    // "Scroll" pill only shows while the hero is on screen. Measured on scroll/resize, never per frame.
+    let hero = null;
+    let inHero = false;
+    let sraf = 0;
+    const calcHero = () => {
+      hero = hero || document.querySelector(heroSelector);
+      inHero = !!hero && hero.getBoundingClientRect().bottom > window.innerHeight * 0.5;
+    };
+    const onScroll = () => { if (!sraf) sraf = requestAnimationFrame(() => { sraf = 0; calcHero(); }); };
+    calcHero();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+
+    let dx = NaN; let dy = NaN; let shown = null;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (!m.seen) return;
-      dot.current.style.transform = `translate3d(${m.x}px,${m.y}px,0)`;
-      c.x += (m.x - c.x) * 0.2; c.y += (m.y - c.y) * 0.2;
-      c.s += ((over ? 1.6 : 1) - c.s) * 0.2;
-      ring.current.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.s.toFixed(3)})`;
-      label.current.style.transform = `translate3d(${m.x}px,${m.y}px,0) translate(-50%,-165%)`;
-      const hero = document.querySelector(heroSelector);
-      const inHero = hero && hero.getBoundingClientRect().bottom > window.innerHeight * 0.5 && !document.body.classList.contains('locked');
-      label.current.classList.toggle('show', !!inHero && !over);
+      // the dot and the pill follow the pointer exactly; only write when it moved
+      if (m.x !== dx || m.y !== dy) {
+        dx = m.x; dy = m.y;
+        dot.current.style.transform = `translate3d(${m.x}px,${m.y}px,0)`;
+        label.current.style.transform = `translate3d(${m.x}px,${m.y}px,0) translate(-50%,-165%)`;
+      }
+      // the ring trails behind; only touch it while it is still catching up
+      const ts = over ? 1.6 : 1;
+      if (Math.abs(m.x - c.x) > 0.05 || Math.abs(m.y - c.y) > 0.05 || Math.abs(ts - c.s) > 0.002) {
+        c.x += (m.x - c.x) * 0.2; c.y += (m.y - c.y) * 0.2;
+        c.s += (ts - c.s) * 0.2;
+        ring.current.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.s.toFixed(3)})`;
+      }
+      const show = inHero && !over && !document.body.classList.contains('locked');
+      if (show !== shown) { shown = show; label.current.classList.toggle('show', show); }
     };
     raf = requestAnimationFrame(loop);
 
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(sraf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('mouseover', onOver);
       root.classList.remove('cursor-on');

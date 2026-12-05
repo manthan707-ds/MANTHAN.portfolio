@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { sound } from './lib/audio';
 import SoundToggle from './components/SoundToggle';
 import Preloader from './components/Preloader';
 import Cursor from './components/Cursor';
 import Navbar from './components/Navbar';
-import HeroScene from './components/HeroScene';
 import Hero from './sections/Hero/Hero';
 import About from './sections/About/About';
 import TechStack from './sections/TechStack/TechStack';
@@ -12,6 +11,9 @@ import Work from './sections/Work/Work';
 import ContactAssistant from './sections/Contact/ContactAssistant';
 import AssistantFab from './components/AssistantFab';
 import OnePage from './components/OnePage';
+
+// three.js lives in its own file that loads while the preloader plays, so the main bundle parses faster
+const HeroScene = lazy(() => import('./components/HeroScene'));
 
 export default function App() {
   const [loaded, setLoaded] = useState(false); // flips to true when the preloader hands off
@@ -31,13 +33,24 @@ export default function App() {
   }, []);
   useEffect(() => { sound.setZone(workVisible || workOpen ? 'projects' : 'main'); }, [workVisible, workOpen]);
 
+  // Once the hero has scrolled away, the fixed background layers (3D canvas, glow, vignette) are hidden behind
+  // solid pages anyway. Hiding them stops the browser from compositing them on every scroll frame.
+  useEffect(() => {
+    const el = document.getElementById('hero');
+    if (!el || !('IntersectionObserver' in window)) return undefined;
+    const root = document.documentElement;
+    const io = new IntersectionObserver(([e]) => root.classList.toggle('hero-gone', !e.isIntersecting));
+    io.observe(el);
+    return () => { io.disconnect(); root.classList.remove('hero-gone'); };
+  }, []);
+
   return (
     <div className={loaded ? 'app loaded' : 'app'}>
       <a className="skip" href="#hero">Skip to content</a>
 
       {/* fixed background layers: only visible behind the hero (later sections have solid backgrounds) */}
       <div className="glow" aria-hidden="true" />
-      <HeroScene started={loaded} />
+      <Suspense fallback={null}><HeroScene started={loaded} /></Suspense>
       <div className="vignette" aria-hidden="true" />
       <div className="grain" aria-hidden="true" />
 

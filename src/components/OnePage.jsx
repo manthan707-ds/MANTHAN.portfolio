@@ -43,31 +43,40 @@ export default function OnePage({ hidden = false }) {
     let raf = 0;
     let lastActive = -1;
 
+    const lastSeam = seams.map(() => ({ t: '', b: '' }));
+
     const update = () => {
       raf = 0;
       const vh = window.innerHeight;
+
+      // 1. seams. Read every position first, then write, and only write what changed,
+      //    so scrolling never forces the browser to lay the page out again in between.
+      const rects = seams.map((s) => (s.el ? s.el.getBoundingClientRect() : null));
+      seams.forEach((s, i) => {
+        const r = rects[i];
+        if (!r) return;
+        const t = bump(1 - r.top / vh).toFixed(3);
+        const b = (s.last ? 0 : bump(r.bottom / vh)).toFixed(3);
+        const L = lastSeam[i];
+        if (t !== L.t) { L.t = t; s.el.style.setProperty('--seam-t', t); }
+        if (b !== L.b) { L.b = b; s.el.style.setProperty('--seam-b', b); }
+      });
+
+      // ambient glow + rail are switched off, so skip their maths completely
+      if (!SHOW_AMBIENT && !SHOW_RAIL) return;
       const y = window.scrollY;
       const max = Math.max(1, document.documentElement.scrollHeight - vh);
 
-      // 1. seams
-      seams.forEach((s) => {
-        if (!s.el) return;
-        const r = s.el.getBoundingClientRect();
-        const t = bump(1 - r.top / vh);
-        const b = s.last ? 0 : bump(r.bottom / vh);
-        s.el.style.setProperty('--seam-t', t.toFixed(3));
-        s.el.style.setProperty('--seam-b', b.toFixed(3));
-      });
-
       // 2. ambient glow drifts diagonally with total scroll progress
       const p = y / max;
-      if (glowRef.current && !reduce) {
+      if (SHOW_AMBIENT && glowRef.current && !reduce) {
         const x = (0.5 + Math.sin(p * Math.PI * 2) * 0.32) * window.innerWidth;
         const gy = (0.15 + p * 0.7) * vh;
         glowRef.current.style.transform = `translate3d(${x}px, ${gy}px, 0) translate(-50%, -50%)`;
       }
 
       // 3. rail: fill follows position inside the current page
+      if (!SHOW_RAIL) return;
       const mid = y + vh / 2;
       let idx = 0; let local = 0;
       RAIL.forEach((r, i) => {

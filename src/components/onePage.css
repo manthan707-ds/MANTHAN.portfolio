@@ -1,3 +1,8 @@
+/* The two seam variables are set from JS on every scroll frame. Registering them as NON-inherited means the
+   browser no longer re-checks the style of every element inside the page each time they change. */
+@property --seam-t { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --seam-b { syntax: '<number>'; inherits: false; initial-value: 0; }
+
 /* ---------- 1. SEAMS: soft dissolve where two pages meet ---------- */
 [data-seam] { position: relative; }
 [data-seam]::before, [data-seam]::after {
@@ -5,10 +10,12 @@
   pointer-events: none; z-index: 30; will-change: opacity;
 }
 [data-seam]::before {            /* top edge of the page */
+  --seam-t: inherit;
   top: 0; opacity: var(--seam-t, 0);
   background: linear-gradient(to bottom, var(--bg) 0%, rgba(var(--bg-rgb), .92) 18%, rgba(var(--bg-rgb), .7) 38%, rgba(var(--bg-rgb), .4) 60%, rgba(var(--bg-rgb), .15) 80%, rgba(var(--bg-rgb), 0) 100%);
 }
 [data-seam]::after {             /* bottom edge of the page */
+  --seam-b: inherit;
   bottom: 0; opacity: var(--seam-b, 0);
   background: linear-gradient(to top, var(--bg) 0%, rgba(var(--bg-rgb), .92) 18%, rgba(var(--bg-rgb), .7) 38%, rgba(var(--bg-rgb), .4) 60%, rgba(var(--bg-rgb), .15) 80%, rgba(var(--bg-rgb), 0) 100%);
 }

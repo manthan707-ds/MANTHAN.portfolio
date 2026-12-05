@@ -1862,10 +1862,11 @@ const CSS = `
 .ts-card__body {
   position: absolute; inset: 0;
   transform: perspective(900px) rotateX(calc(var(--ty) * -5deg * var(--on))) rotateY(calc(var(--tx) * 6deg * var(--on)));
-  transition: transform .25s ease-out;
-  filter: blur(calc((1 - var(--on)) * 1.3px));
+  transition: transform .25s ease-out, filter .3s ease-out;
+  filter: blur(1.3px);
   animation: ts-float 7s ease-in-out infinite alternate;
 }
+.ts-card[data-act="1"] .ts-card__body { filter: none; }
 .ts-card__face { transform: none; transition: none; filter: none; animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .ts-card__body { animation: none; transition: none; }
@@ -2114,6 +2115,7 @@ export default function TechStack() {
   const stageRef = useRef(null)
   const ringRef = useRef(null)
   const cardsRef = useRef([])
+  const fxElsRef = useRef({})
   const headRef = useRef(null)
   const tickRef = useRef(null)
   const bgRef = useRef(null)
@@ -2189,6 +2191,8 @@ export default function TechStack() {
       el.style.zIndex = String(100 - Math.round(ad * 10))
       el.style.pointerEvents = ad < 4.6 ? 'auto' : 'none'
       el.style.setProperty('--on', on.toFixed(3))
+      const act = on > 0.5
+      if (el._act !== act) { el._act = act; el.dataset.act = act ? '1' : '0' }
     }
 
     // warp: stars slide with the carousel, rays brighten with speed
@@ -2199,8 +2203,16 @@ export default function TechStack() {
     fx.current.pos = pos
     fx.current.warp = w.v
     const root = rootRef.current
-    if (root) root.style.setProperty('--warp', w.v.toFixed(3))
-    if (root) root.style.setProperty('--np', (pos * 18).toFixed(1))
+    if (root) {
+      // set on the few elements that use them (not on the root), and only when the value changed,
+      // so the browser does not re-check the style of every card inside the section
+      const f = fxElsRef.current
+      if (!f.rays || !f.rays.length) { f.rays = root.querySelectorAll('.ts-ray'); f.neb = root.querySelector('.ts-nebula') }
+      const ws = w.v.toFixed(3)
+      if (ws !== f.ws) { f.ws = ws; f.rays.forEach((el) => el.style.setProperty('--warp', ws)) }
+      const ns = (pos * 18).toFixed(1)
+      if (ns !== f.ns && f.neb) { f.ns = ns; f.neb.style.setProperty('--np', ns) }
+    }
 
     const idx = clamp(Math.round(pos), 0, N - 1)
     setActive((prev) => (prev === idx ? prev : idx))
@@ -2319,6 +2331,26 @@ export default function TechStack() {
     if (!root || !ring || prefersReduced()) return undefined
     const rx = gsap.quickTo(ring, 'rotationX', { duration: 0.9, ease: 'power3.out' })
     const ry = gsap.quickTo(ring, 'rotationY', { duration: 0.9, ease: 'power3.out' })
+    // tilt + shine are written onto the centred card only (not the section root) and at most once per frame
+    let tiltCard = null
+    let tiltEv = null
+    let tiltRaf = 0
+    const setTilt = (card, tx, ty, gx, gy) => {
+      card.style.setProperty('--tx', tx)
+      card.style.setProperty('--ty', ty)
+      if (gx !== undefined) { card.style.setProperty('--gx', gx); card.style.setProperty('--gy', gy) }
+    }
+    const applyTilt = () => {
+      tiltRaf = 0
+      const card = cardsRef.current[Math.round(P.current.pos)]
+      if (!card || !tiltEv) return
+      if (tiltCard && tiltCard !== card) setTilt(tiltCard, '0', '0')
+      tiltCard = card
+      const c = card.getBoundingClientRect()
+      const px = clamp((tiltEv.x - c.left) / c.width, 0, 1)
+      const py = clamp((tiltEv.y - c.top) / c.height, 0, 1)
+      setTilt(card, ((px - 0.5) * 2).toFixed(3), ((py - 0.5) * 2).toFixed(3), `${(px * 100).toFixed(1)}%`, `${(py * 100).toFixed(1)}%`)
+    }
     const move = (e) => {
       if (e.pointerType !== 'mouse') return
       const r = root.getBoundingClientRect()
@@ -2328,28 +2360,23 @@ export default function TechStack() {
       const ny = (e.clientY - r.top) / r.height - 0.5
       ry(nx * -4)
       rx(ny * 3)
-      const card = cardsRef.current[Math.round(P.current.pos)]
-      if (card) {
-        const c = card.getBoundingClientRect()
-        const px = clamp((e.clientX - c.left) / c.width, 0, 1)
-        const py = clamp((e.clientY - c.top) / c.height, 0, 1)
-        root.style.setProperty('--tx', ((px - 0.5) * 2).toFixed(3))
-        root.style.setProperty('--ty', ((py - 0.5) * 2).toFixed(3))
-        root.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`)
-        root.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`)
-      }
+      tiltEv = { x: e.clientX, y: e.clientY }
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt)
     }
     const leave = () => {
       fx.current.px = null
       fx.current.py = null
       ry(0)
       rx(0)
-      root.style.setProperty('--tx', '0')
-      root.style.setProperty('--ty', '0')
+      tiltEv = null
+      cancelAnimationFrame(tiltRaf)
+      tiltRaf = 0
+      if (tiltCard) { setTilt(tiltCard, '0', '0'); tiltCard = null }
     }
     root.addEventListener('pointermove', move)
     root.addEventListener('pointerleave', leave)
     return () => {
+      cancelAnimationFrame(tiltRaf)
       root.removeEventListener('pointermove', move)
       root.removeEventListener('pointerleave', leave)
     }
