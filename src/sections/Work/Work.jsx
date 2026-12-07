@@ -310,6 +310,16 @@ export default function Work({ contactHref = `mailto:${PROFILE.email}`, onModalC
     api.current.go(cu + df)
   }
 
+  /* ---------- decode the card screenshots while the browser is idle, so the first time the carousel
+     scrolls into view it does not have to decode six large images in one frame ---------- */
+  useEffect(() => {
+    const srcs = [...new Set(PROJECTS.map((p) => p.images && p.images[0]).filter(Boolean))]
+    const run = () => srcs.forEach((s) => { const im = new Image(); im.src = s; if (im.decode) im.decode().catch(() => {}) })
+    const ric = window.requestIdleCallback
+    const id = ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 2000)
+    return () => { if (ric) window.cancelIdleCallback(id); else clearTimeout(id) }
+  }, [])
+
   /* ---------- scroll reveal ---------- */
   useEffect(() => {
     const io = new IntersectionObserver(

@@ -121,7 +121,7 @@
 .w-intro h1 span { display: inline-block; opacity: 0; transform: translateY(.5em); animation: w-ltr .6s var(--ease) forwards; animation-delay: calc(var(--i) * 55ms + .2s); }
 @keyframes w-ltr { to { opacity: 1; transform: none; } }
 .w-vig { position: absolute; inset: 0; z-index: 150; pointer-events: none; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,.6)); }
-.w-floor { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 45%, transparent)); animation: w-fl 6s ease-in-out infinite alternate; }
+.w-floor { animation: w-fl 6s ease-in-out infinite alternate; }
 @keyframes w-fl { from { opacity: .65; } to { opacity: 1; } }
 .w-card { border-radius: var(--r); box-shadow: 0 24px 48px -18px rgba(0,0,0,.65), 0 0 36px -12px color-mix(in srgb, var(--accent) 38%, transparent); }
 .w-card.is-lit { border-color: var(--accent); box-shadow: 0 36px 70px -20px rgba(0,0,0,.85), 0 0 58px -10px color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -130,8 +130,10 @@
 .w-title { display: inline-block; transition: transform .35s var(--ease); }
 .w-card:hover .w-title { transform: translateY(-5px); }
 .w-badge { font-family: var(--font-head); }
-.w-badge i { animation: w-pulse 2s ease-out infinite; }
-@keyframes w-pulse { 0% { box-shadow: 0 0 0 0 rgba(124,255,178,.7); } 70%, 100% { box-shadow: 0 0 0 9px rgba(124,255,178,0); } }
+.w-badge i { position: relative; box-shadow: none; }
+.w-badge i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(124,255,178,.7); animation: w-pulse 2s ease-out infinite; }
+/* same look as the old box-shadow ripple (7px dot, 9px spread = scale 3.57), but transform + opacity are composited, so the card is no longer repainted every frame */
+@keyframes w-pulse { 0% { transform: scale(1); opacity: 1; } 70%, 100% { transform: scale(3.57); opacity: 0; } }
 .w-openl { position: absolute; left: 50%; top: 14px; translate: -50% 6px; z-index: 2; padding: 7px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font: 500 11px/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity .4s, translate .4s; }
 .w-card.is-ctr .w-openl { opacity: 1; translate: -50% 0; transition-delay: 1s; }
 .w-card:hover .w-openl { opacity: 0; transition-delay: 0s; }

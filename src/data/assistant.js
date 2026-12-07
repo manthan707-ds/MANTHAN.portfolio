@@ -4,9 +4,9 @@
 
 // The conversation shown when the assistant opens.
 export const INTRO_MESSAGES = [
-  { who: "bot", intro: true, text: "Hi, I am the assistant for Manthan Ghodkhande\u2019s portfolio. Ask about his background, skills, projects or availability." },
+  { who: "bot", intro: true, text: "Hi! I\u2019m the assistant for Manthan Ghodkhande\u2019s portfolio. Ask me about his background, skills, projects or availability." },
   { who: "me", intro: true, text: "What can I ask you?" },
-  { who: "bot", intro: true, text: "Four things: his background, his stack, his projects and whether he is available. Anything else I will politely pass on." },
+  { who: "bot", intro: true, text: "Four things: his background, his stack, his projects and whether he is available. For anything else, I\u2019ll gently pass." },
 ];
 
 // The cards shown around the ring while the assistant is open. `light` makes a card white.
@@ -32,4 +32,4 @@ export const OFF_TOPIC = /(weather|joke|recipe|poem|stock|bitcoin|crypto|politic
 
 export const REFUSAL = "I can only talk about Manthan\u2019s background, skills, projects and availability. Try one of the suggestions.";
 export const FALLBACK = "I do not have that in my notes yet. I can help with his background, stack, projects, availability or how to contact him.";
-export const ERROR_TEXT = "Something went wrong on my side. Please try again, or use the contact form.";
+export const ERROR_TEXT = "Oh no, something went wrong on my side. Please try again, or use the contact form.";

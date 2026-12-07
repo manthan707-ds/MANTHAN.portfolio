@@ -1,0 +1,38 @@
+/* Mood robot. Colours come from the site theme: change --accent in tokens.css and the robot follows. */
+.mrobot { --mr-accent: var(--accent, #D8B4FD);
+  --mr-shell-a: color-mix(in srgb, var(--mr-accent) 10%, #fff);
+  --mr-shell-b: color-mix(in srgb, var(--mr-accent) 52%, #e9dcfb);
+  --mr-phone: color-mix(in srgb, var(--mr-accent) 38%, #fff);
+  --mr-visor: color-mix(in srgb, var(--mr-accent) 10%, #07040f);
+  --mr-eye-a: color-mix(in srgb, var(--mr-accent) 42%, #fff);
+  --mr-eye-b: color-mix(in srgb, var(--mr-accent) 82%, #7c3aed);
+  --mr-smile: color-mix(in srgb, var(--mr-accent) 62%, #fff);
+  --tilt: 0; --top: -60; --bot: 60; --sc: 1; --mouth: 0; --smile: 0;
+  display: block; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.mrobot:focus-visible { outline: 2px solid var(--mr-accent); outline-offset: 4px; border-radius: 30%; }
+.mrobot[data-mood=happy] { --bot: 6; --smile: 1; }
+.mrobot[data-mood=thinking] { --top: -14; }
+.mrobot[data-mood=surprised] { --sc: 1.18; --mouth: 1; }
+.mrobot[data-mood=sad] { --tilt: -20; --top: -6; }
+.mrobot[data-mood=angry] { --tilt: 22; --top: -8; }
+.mrobot[data-mood=sleepy] { --top: 14; }
+.mrobot svg { width: 100%; height: auto; display: block; overflow: visible; }
+.mr-float { animation: mr-bob 4s ease-in-out infinite; }
+@keyframes mr-bob { 50% { transform: translateY(-7px); } }
+.mr-shadow { fill: color-mix(in srgb, var(--mr-accent) 22%, transparent); transform-box: fill-box; transform-origin: center; animation: mr-sh 4s ease-in-out infinite; }
+@keyframes mr-sh { 50% { transform: scaleX(.9); opacity: .7; } }
+.mr-head { transform-origin: 160px 160px; }
+.mr-phone { fill: var(--mr-phone); } .mr-stripe { fill: var(--mr-accent); } .mr-nub { fill: var(--mr-accent); } .mr-visor { fill: var(--mr-visor); }
+.mr-eye { transform: scale(var(--sc)); transition: transform .4s cubic-bezier(.3, 1.5, .5, 1); }
+.mr-blink { transition: transform .09s; } .mr-blink.on { transform: scaleY(.08); }
+.mr-gaze { --s: 1; } .mr-gaze.r { --s: -1; }
+.mr-lt { fill: var(--mr-visor); transform: translateY(calc(var(--top) * 1px)) rotate(calc(var(--tilt) * var(--s) * 1deg)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.mr-lb { fill: var(--mr-visor); transform: translateY(calc(var(--bot) * 1px)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.mr-mouth { opacity: var(--mouth); transform: scale(var(--mouth)); transform-box: fill-box; transform-origin: center; transition: all .35s; }
+.mr-smile { stroke: var(--mr-smile); opacity: var(--smile); transition: opacity .35s; }
+.mr-blush { fill: #f2a6e6; opacity: calc(var(--smile) * .5); transition: opacity .35s; }
+.mr-z { font: 700 22px system-ui, sans-serif; fill: var(--mr-accent); opacity: 0; }
+.mrobot[data-mood=sleepy] .mr-z { animation: mr-zz 2.8s infinite; }
+.mr-z:nth-of-type(2) { animation-delay: .9s !important; } .mr-z:nth-of-type(3) { animation-delay: 1.8s !important; }
+@keyframes mr-zz { 0% { opacity: 0; transform: translate(0, 0) scale(.8); } 30% { opacity: .95; } 100% { opacity: 0; transform: translate(16px, -30px) scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .mr-float, .mr-shadow, .mrobot[data-mood=sleepy] .mr-z { animation: none; } }

@@ -54,8 +54,9 @@ function loop() {
       moving = true;
     }
     const a = get(n);
-    if (a && unlocked && !muted && gain[n] > 0 && a.paused) a.play().catch(() => {});
-    if (a && gain[n] === 0 && !a.paused) a.pause();
+    // both loops keep playing (the quiet one at volume 0), so crossing into / out of Work is only a volume change,
+    // never a play()/pause() that would start or stop an audio decoder in the middle of a scroll
+    if (a && unlocked && !muted && a.paused) a.play().catch(() => {});
   });
   apply();
   if (moving) raf = requestAnimationFrame(loop);

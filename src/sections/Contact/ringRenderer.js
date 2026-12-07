@@ -58,6 +58,9 @@ export function createRenderer(floorCanvas, ringCanvas) {
     fg.fillStyle = cgl; fg.beginPath(); fg.arc(0, 0, Rr * 0.95, 0, 7); fg.fill(); fg.restore();
   }
 
+  // How strongly each assistant state is shown (eases in and out). Set from st.mode: "thinking" | "speaking" | "listening" | "idle".
+  var fx = { think: 0, speak: 0, listen: 0, last: 0 };
+
   function drawRing(now, st) {
     const { vw, vh, dpr, D, T, cx, cy, reduced, ringVis, born, popAt, mx, my } = st;
     const C = { accent: st.accent, disc: st.disc };
@@ -68,13 +71,23 @@ export function createRenderer(floorCanvas, ringCanvas) {
     sc *= 0.6 + 0.4 * ringVis; al *= ringVis;
     var pp = reduced ? 1 : clamp01((now - popAt) / 800), spring = pp >= 1 ? 0 : Math.exp(-pp * 4.2) * Math.sin(pp * Math.PI * 3.2) * 0.075;
     sc *= 1 + spring;
+    // assistant states: eased amounts, then a pulse (thinking) and a voice-like glow (speaking)
+    var fdt = fx.last ? Math.min(80, now - fx.last) : 16; fx.last = now;
+    var fe = reduced ? 1 : 1 - Math.exp(-fdt / 170);
+    fx.think += ((st.mode === "thinking" ? 1 : 0) - fx.think) * fe;
+    fx.speak += ((st.mode === "speaking" ? 1 : 0) - fx.speak) * fe;
+    fx.listen += ((st.mode === "listening" ? 1 : 0) - fx.listen) * fe;
+    var pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 280);
+    var calm = 0.5; // speaking is a steady, calm glow (no flicker)
+    sc *= 1 + (reduced ? 0 : 0.024 * fx.think * pulse);
+    var boost = 0.4 * fx.think * pulse + 0.2 * fx.speak + 0.12 * fx.listen;
     var ox = mx * 7, oy = my * 5, R = D / 2, Rin = R - T, accent = C.accent;
     var a = (reduced ? 0.6 : now * 0.00014 + mx * 0.5 + my * 0.2) + (1 - e) * 5;
     var hasConic = !!rg.createConicGradient;
 
     rg.save(); rg.translate(cx + ox, cy + oy); rg.scale(sc, sc); rg.globalAlpha = al;
     // outer glow (brighter right after a switch)
-    var gl = rg.createRadialGradient(0, 0, R * 0.96, 0, 0, R * 1.32); gl.addColorStop(0, rgba(accent, 0.32 + (pp < 1 ? 0.35 * Math.pow(1 - pp, 2) : 0))); gl.addColorStop(1, rgba(accent, 0));
+    var gl = rg.createRadialGradient(0, 0, R * 0.96, 0, 0, R * 1.32); gl.addColorStop(0, rgba(accent, Math.min(0.95, 0.32 + boost + (pp < 1 ? 0.35 * Math.pow(1 - pp, 2) : 0)))); gl.addColorStop(1, rgba(accent, 0));
     rg.fillStyle = gl; rg.beginPath(); rg.arc(0, 0, R * 1.32, 0, 7); rg.fill();
     // black disc with a soft lit edge
     var dg = rg.createRadialGradient(0, 0, 0, 0, 0, Rin); dg.addColorStop(0, C.disc); dg.addColorStop(0.8, C.disc); dg.addColorStop(1, mix(C.disc, accent, 0.22));
@@ -155,6 +168,27 @@ export function createRenderer(floorCanvas, ringCanvas) {
         var pw = clamp01(pp * 1.25 - w * 0.18); if (pw <= 0 || pw >= 1) continue;
         rg.globalAlpha = Math.pow(1 - pw, 2) * 0.7; rg.lineWidth = 2.5 - w; rg.strokeStyle = w ? "#ffffff" : accent;
         rg.beginPath(); rg.arc(0, 0, R * (1.02 + pw * 0.38), 0, 7); rg.stroke();
+      }
+      rg.restore();
+    }
+
+    // thinking: a soft halo breathes around the ring. speaking: the halo flares with the voice.
+    if (fx.think > 0.01 || fx.speak > 0.01) {
+      var hr = R * sc, hA = al * (fx.think * (0.2 + 0.3 * pulse) + fx.speak * 0.1);
+      var ho = hr * (1.2 + 0.1 * pulse * fx.think + 0.04 * fx.speak);
+      var hg = rg.createRadialGradient(cx + ox, cy + oy, hr * 0.98, cx + ox, cy + oy, ho);
+      hg.addColorStop(0, rgba(mix(accent, "#ffffff", 0.35), hA)); hg.addColorStop(0.45, rgba(accent, hA * 0.45)); hg.addColorStop(1, rgba(accent, 0));
+      rg.save(); rg.globalCompositeOperation = "lighter"; rg.fillStyle = hg; rg.beginPath(); rg.arc(cx + ox, cy + oy, ho, 0, 7); rg.fill(); rg.restore();
+    }
+
+    // listening: rings ripple outward from the glass ring
+    if (fx.listen > 0.01) {
+      rg.save(); rg.translate(cx + ox, cy + oy); rg.globalCompositeOperation = "lighter";
+      for (var rp = 0; rp < 3; rp++) {
+        var ph = reduced ? 0.3 + rp * 0.2 : ((now / 1500) + rp / 3) % 1;
+        rg.globalAlpha = al * fx.listen * Math.pow(1 - ph, 1.6) * 0.65; rg.lineWidth = 0.7 + 2.3 * (1 - ph);
+        rg.strokeStyle = rp === 1 ? "#ffffff" : accent;
+        rg.beginPath(); rg.arc(0, 0, R * sc * (1.03 + ph * 0.5), 0, 7); rg.stroke();
       }
       rg.restore();
     }

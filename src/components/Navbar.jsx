@@ -27,9 +27,10 @@ export default function Navbar() {
 
   useEffect(() => {
     document.body.classList.toggle('locked', open);
+    document.documentElement.classList.toggle('menu-open', open);
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('keydown', onKey);
-    return () => { document.body.classList.remove('locked'); document.removeEventListener('keydown', onKey); };
+    return () => { document.body.classList.remove('locked'); document.documentElement.classList.remove('menu-open'); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
   const go = (href) => (e) => { e.preventDefault(); setOpen(false); scrollToId(href.replace('#', '')); };

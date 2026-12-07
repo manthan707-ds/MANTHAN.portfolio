@@ -73,7 +73,7 @@
 .ca-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .ca-row.ca-bottom { align-items: flex-end; }
 .ca-label { font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; pointer-events: auto; color: var(--ca-text); font-variant-numeric: tabular-nums; }
-@media (hover: hover) { .ca-cbtn { padding: 10px 0; }
+@media (hover: none) { .ca-cbtn { padding: 10px 0; } }
 .ca-honey { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .ca-switch { margin-left: auto; padding: .95em 1.6em; border: 1px solid color-mix(in srgb, var(--ca-text) 30%, transparent); border-radius: 999px; transition: background .3s, color .3s; }
 @media (hover: hover) { .ca-switch:hover { background: var(--ca-text); color: var(--ca-bg); } }
@@ -166,3 +166,20 @@
 @media (max-width: 649px) { .ca-stage { touch-action: none; } .ca-two { grid-template-columns: 1fr; } .ca-card { border-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) {
   .ca-panel, .ca-panel.ca-off { transition: opacity .2s; } }
+
+/* spoken-reply toggle: round button between the question box and the send button */
+.ca-voice { flex: none; width: calc(var(--ca-fs) * 3.1); height: calc(var(--ca-fs) * 3.1); border-radius: 50%; display: grid; place-items: center; pointer-events: auto;
+  color: var(--ca-on-disc); background: transparent; border: 1px solid color-mix(in srgb, var(--ca-on-disc) 28%, transparent); transition: background .3s, color .3s, border-color .3s; }
+@media (hover: hover) { .ca-voice:hover { background: var(--ca-on-disc); color: var(--ca-disc); } }
+.ca-voice[aria-pressed="true"] { background: var(--ca-accent); color: var(--ca-disc); border-color: var(--ca-accent); }
+.ca-mic.ca-listening { animation: ca-listen 1.2s ease-out infinite; }
+@keyframes ca-listen { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ca-accent) 60%, transparent); } 100% { box-shadow: 0 0 0 15px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ca-mic.ca-listening { animation: none; } }
+
+/* while the assistant ring is open, the cards behind it fade away (the floor, the ring and the chat stay as they are) */
+.ca-ring-open .ca-rail { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .45s ease, visibility 0s .45s; }
+.ca-ring-open .ca-hint { opacity: 0 !important; transition: opacity .3s; } /* "Drag the cards" means nothing once the cards are gone */
+
+/* the mood robot at the top of the assistant, in place of the small "Assistant" label */
+.ca-robotwrap { display: flex; justify-content: center; margin: -6px 0 -2px; pointer-events: auto; }
+@media (max-width: 600px) { .ca-robotwrap .mrobot { width: 54px !important; } }

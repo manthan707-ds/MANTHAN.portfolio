@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CONTACT, ENDPOINTS } from "../../data/contact";
 import { INTRO_MESSAGES, SUGGESTIONS, KB, OFF_TOPIC, REFUSAL, FALLBACK, ERROR_TEXT } from "../../data/assistant";
 import { createRenderer } from "./ringRenderer";
+import AssistantOrb from "../../components/AssistantOrb";
+import MoodRobot from "../../components/MoodRobot";
+import { listenSupported, listen } from "../../lib/listen";
+import { voiceSupported, onSpeaking, speak, stop as stopVoice, unlock as unlockVoice } from "../../lib/voice";
 import "./ContactAssistant.css";
 
 /*
@@ -32,6 +36,12 @@ const CLOSE_ICON = (
   </svg>
 );
 
+const MIC_ICON = (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <rect x="5.6" y="1.5" width="4.8" height="8" rx="2.4" fill="currentColor" />
+    <path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2.3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function replay(el, cls) {
   if (!el) return;
@@ -83,7 +93,7 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
       cur: 0, target: 0, prev: 0, vel: 0, dragging: false, captured: false, pid: 0, lastP: 0, dragTotal: 0, lastInput: 0,
       hover: -1, h: [], mx: 0, my: 0, tmx: 0, tmy: 0,
       vw: 0, vh: 0, dpr: 1, vertical: false, D: 700, T: 30, cx: 0, cy: 0, Rc: 800, pitch: 400,
-      born: 0, popAt: -1e9, ringOn: false, ringVis: 0, view: "contact", n: DECKS.contact.length,
+      born: 0, popAt: -1e9, mode: "idle", ringOn: false, ringVis: 0, view: "contact", n: DECKS.contact.length,
       busy: false, visible: true, reduced: false, accent: "#D8B4FD", disc: "#000000", captureWheel, fullscreen,
     };
   }
@@ -110,6 +120,40 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
+  // The assistant only speaks when the visitor asks by voice (mic). Typed questions get silent text answers.
+  useEffect(() => () => stopVoice(), []);
+
+  // The ring shows what the assistant is doing: ripples while listening, a glow while speaking, a pulse while thinking.
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => onSpeaking(setSpeaking), []);
+
+  // Talking to the assistant: tap the mic, speak, and the question is sent when you stop. Replies are spoken back.
+  const [listening, setListening] = useState(false);
+  const listenRef = useRef(null);
+  const stopListening = () => { if (listenRef.current) listenRef.current.abort(); listenRef.current = null; setListening(false); };
+  useEffect(() => () => { if (listenRef.current) listenRef.current.abort(); }, []);
+  useEffect(() => { S.current.mode = listening ? "listening" : speaking ? "speaking" : typing ? "thinking" : "idle"; }, [listening, speaking, typing]);
+
+  // The robot's mood: listening = surprised, speaking = happy, waiting for an answer = thinking, quiet for 12 s = sleepy.
+  // A short "flash" mood overrides it: happy when the ring opens or a reply arrives, sad after an error.
+  const [flash, setFlash] = useState(null);
+  const flashT = useRef(0);
+  const flashMood = useCallback((m, ms) => { clearTimeout(flashT.current); setFlash(m); flashT.current = setTimeout(() => setFlash(null), ms); }, []);
+  useEffect(() => () => clearTimeout(flashT.current), []);
+  const [sleepy, setSleepy] = useState(false);
+  const lastActive = useRef(Date.now());
+  useEffect(() => {
+    if (!ringOn) { setSleepy(false); return undefined; }
+    lastActive.current = Date.now();
+    const wake = () => { lastActive.current = Date.now(); setSleepy(false); };
+    window.addEventListener("pointerdown", wake); window.addEventListener("pointermove", wake); window.addEventListener("keydown", wake);
+    const t = setInterval(() => { if (Date.now() - lastActive.current > 12000) setSleepy(true); }, 1000);
+    return () => { clearInterval(t); window.removeEventListener("pointerdown", wake); window.removeEventListener("pointermove", wake); window.removeEventListener("keydown", wake); };
+  }, [ringOn]);
+  const baseMood = listening ? "surprised" : speaking ? "happy" : typing ? "thinking" : "idle";
+  const robotMood = flash || (baseMood === "idle" && sleepy ? "sleepy" : baseMood);
+  const pokeRobot = () => { lastActive.current = Date.now(); if (sleepy) { setSleepy(false); flashMood("surprised", 800); } else flashMood("surprised", 900); };
+
   // ---------- helpers ----------
   const showToast = useCallback((text) => {
     setToast({ text, on: true });
@@ -125,13 +169,13 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
 
   const openRing = useCallback((v) => {
     const s = S.current;
-    if (!s.ringOn) { s.ringOn = true; s.born = performance.now(); setRingOn(true); }
+    if (!s.ringOn) { s.ringOn = true; s.born = performance.now(); setRingOn(true); if (v === "assistant") flashMood("happy", 1800); }
     if (v !== s.view) { s.view = v; s.popAt = performance.now(); setView(v); }
-  }, []);
+  }, [flashMood]);
 
   const closeRing = useCallback(() => {
     const s = S.current;
-    s.ringOn = false; setRingOn(false);
+    s.ringOn = false; setRingOn(false); stopVoice(); stopListening();
     setDone(null); setFields({ name: "", email: "", message: "" }); setBad({}); setStatus({ text: "", err: false });
     if (s.view !== "contact") { s.view = "contact"; s.popAt = performance.now(); setView("contact"); }
     if (onCloseRef.current) onCloseRef.current();
@@ -149,11 +193,12 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ask = useCallback(async (raw) => {
+  const ask = useCallback(async (raw, opts = {}) => {
     const q = (raw || "").trim();
     const s = S.current;
     if (!q || s.busy) return;
     s.busy = true;
+    stopVoice();
     openRing("assistant");
     const history = messagesRef.current.filter((m) => !m.intro).map((m) => ({ role: m.who === "me" ? "user" : "assistant", content: m.text }));
     history.push({ role: "user", content: q });
@@ -164,10 +209,12 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
       if (ENDPOINTS.chat) r = await remoteReply(history.slice(-10));
       else { await sleep(s.reduced ? 0 : 750); r = scriptedReply(q); }
     } catch (e) {
-      r = { a: ERROR_TEXT };
+      r = { a: ERROR_TEXT, err: true };
     }
     if (!alive.current) return;
     setTyping(false);
+    flashMood(r.err ? "sad" : "happy", r.err ? 2600 : 1500);
+    if (opts.spoken && voiceSupported) speak(r.a); // spoken only for questions asked with the mic
     setMessages((m) => [...m, { who: "bot", text: "" }]);
     const words = r.a.split(" ");
     for (let n = 1; n <= words.length; n++) {
@@ -178,7 +225,7 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
     }
     if (r.go) setMessages((m) => { const c = m.slice(); c[c.length - 1] = { ...c[c.length - 1], go: r.go }; return c; });
     s.busy = false;
-  }, [openRing]);
+  }, [openRing, flashMood]);
 
   const run = useCallback((a) => {
     if (a.t === "copy") copy(a.v);
@@ -231,6 +278,30 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
 
   const sendAnother = () => { setDone(null); setFields({ name: "", email: "", message: "" }); setBad({}); setTimeout(() => nameRef.current && nameRef.current.focus(), 60); };
 
+  const toggleMic = () => {
+    if (listenRef.current) { listenRef.current.stop(); return; } // second tap = finished talking
+    stopVoice(); // so she does not hear herself
+    unlockVoice();
+    let failed = false;
+    try {
+      listenRef.current = listen({
+        onInterim: (t) => setInput(t),
+        onError: (code) => {
+          failed = true;
+          showToast(code === "not-allowed" || code === "service-not-allowed" ? "The microphone is blocked. Allow it in your browser, then try again."
+            : code === "no-speech" ? "I did not hear anything. Tap the mic and try again."
+            : code === "network" ? "Voice input needs an internet connection."
+            : "Voice input stopped. Please try again.");
+        },
+        onEnd: (text) => {
+          listenRef.current = null; setListening(false); setInput("");
+          if (text) ask(text, { spoken: true }); // you talked, so she talks back
+          else if (!failed) showToast("I did not hear anything. Tap the mic and try again.");
+        },
+      });
+      setListening(true);
+    } catch (e) { listenRef.current = null; setListening(false); showToast("Voice input is not available here."); }
+  };
   const onChat = (e) => { e.preventDefault(); const v = input; setInput(""); ask(v); };
   const tap = (e) => replay(e.currentTarget, "ca-tap");
 
@@ -388,6 +459,7 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
   };
   const onPointerMove = (e) => {
     const s = S.current;
+    if (!s.vw || !s.vh) return; // stage not measured yet: dividing by 0 would make the ring parallax NaN and the ring would stop drawing
     s.tmx = (e.clientX - e.currentTarget.getBoundingClientRect().left) / s.vw * 2 - 1;
     s.tmy = (e.clientY - e.currentTarget.getBoundingClientRect().top) / s.vh * 2 - 1;
     if (!s.dragging) return;
@@ -411,7 +483,7 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
   const chatOff = !(ringOn && view === "assistant");
 
   return (
-    <div ref={rootRef} className={"ca" + (fullscreen ? " ca-full" : "") + (className ? " " + className : "")}>
+    <div ref={rootRef} className={"ca" + (fullscreen ? " ca-full" : "") + (ringOn ? " ca-ring-open" : "") + (className ? " " + className : "")}>
       <div
         ref={stageRef}
         className="ca-stage"
@@ -484,7 +556,10 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
 
         {/* Assistant panel (inside the ring) */}
         <section ref={chatRef} className={"ca-panel" + (chatOff ? " ca-off" : "")} aria-label="Assistant">
-          <p className="ca-tag">{ENDPOINTS.chat ? "Assistant" : "Preview \u00b7 scripted replies"}</p>
+          <div className="ca-robotwrap">
+            <MoodRobot mood={robotMood} size={92} label="Assistant" onClick={pokeRobot} data-nodrag />
+          </div>
+          {!ENDPOINTS.chat && <p className="ca-tag">Preview {"\u00b7"} scripted replies</p>}
           <div ref={logRef} className="ca-log" role="log" aria-live="polite" tabIndex={0} aria-label="Conversation" data-nodrag>
             {messages.map((m, i) => (
               <div key={i} className={"ca-msg ca-" + m.who}>
@@ -497,8 +572,14 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
           <form className="ca-chatrow" autoComplete="off" data-nodrag onSubmit={onChat}>
             <label className="ca-pill">
               <span className="ca-sr">Your question</span>
-              <input type="text" maxLength={280} placeholder="Ask a question" enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)} />
+              <input type="text" maxLength={280} placeholder={listening ? "Listening\u2026" : "Ask a question"} enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)} />
             </label>
+            {listenSupported && (
+              <button type="button" className={"ca-voice ca-mic" + (listening ? " ca-listening" : "")} aria-pressed={listening} onClick={toggleMic} data-nodrag
+                aria-label={listening ? "Stop listening" : "Talk to the assistant"} title={listening ? "Listening: tap when you are done" : "Talk to the assistant"}>
+                {MIC_ICON}
+              </button>
+            )}
             <button className="ca-send" type="submit" aria-label="Send question">{SEND_ICON}</button>
           </form>
         </section>
@@ -514,10 +595,14 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
             )}
           </div>
           <div className="ca-row ca-bottom">
-            <button type="button" className="ca-label ca-switch" aria-label={view === "contact" ? "Open the assistant" : "Open the message form"}
-              onClick={(e) => { tap(e); if (view === "contact") openRing("assistant"); else openForm(); }}>
-              {view === "contact" ? "Assistant" : "Contact"}
-            </button>
+            {view === "contact" ? (
+              <AssistantOrb className="aorb-corner" attractIn="contact" aria-label="Open the assistant" onClick={(e) => { tap(e); openRing("assistant"); }} />
+            ) : (
+              <button type="button" className="ca-label ca-switch" aria-label="Open the message form"
+                onClick={(e) => { tap(e); openForm(); }}>
+                Contact
+              </button>
+            )}
           </div>
         </div>
         <p className={"ca-label ca-hint" + (hintGone ? " ca-gone" : "")}>Drag the cards</p>

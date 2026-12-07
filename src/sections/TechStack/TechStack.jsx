@@ -1509,7 +1509,8 @@ const CSS = `
   transition: --ga 0.9s ease;
 }
 .ts :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-.ts.is-paused *, .ts.is-paused *::before, .ts.is-paused *::after { animation-play-state: paused !important; }
+/* fallback only: browsers without the Web Animations API (see pauseAnimations in TechStack.jsx) */
+.ts.is-paused-css *, .ts.is-paused-css *::before, .ts.is-paused-css *::after { animation-play-state: paused !important; }
 
 .ts-skip { position: absolute; left: 1rem; top: -4rem; z-index: 40; padding: .6rem 1rem; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 600; font-size: .85rem; }
 .ts-skip:focus { top: 1rem; }
@@ -2110,6 +2111,22 @@ function readStart() {
 /*  component                                                          */
 /* ------------------------------------------------------------------ */
 
+/* Pause / resume this section's endless CSS animations. Toggling a class with a "*" rule restyled every element in the
+   section in one frame (a visible hitch right as you scroll into Work); pausing the animations directly does not. */
+const canPauseAnims = typeof Element !== 'undefined' && 'getAnimations' in Element.prototype
+function pauseAnimations(root, paused) {
+  if (!canPauseAnims) { root.classList.toggle('is-paused-css', paused); return }
+  if (paused) {
+    root._pausedAnims = root.getAnimations({ subtree: true }).filter((a) => {
+      try { return a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations === Infinity } catch (e) { return false }
+    })
+    root._pausedAnims.forEach((a) => a.pause())
+  } else {
+    ;(root._pausedAnims || []).forEach((a) => { try { a.play() } catch (e) { /* animation was removed */ } })
+    root._pausedAnims = []
+  }
+}
+
 export default function TechStack() {
   const rootRef = useRef(null)
   const stageRef = useRef(null)
@@ -2266,7 +2283,6 @@ export default function TechStack() {
     let entered = false
     const io = new IntersectionObserver(
       ([entry]) => {
-        root.classList.toggle('is-paused', !entry.isIntersecting)
         if (!entry.isIntersecting || entered) return
         entered = true
         gsap.to(S.current, {
@@ -2280,7 +2296,17 @@ export default function TechStack() {
       { threshold: 0.3 },
     )
     io.observe(root)
-    return () => io.disconnect()
+    // pause everything once this page is mostly scrolled away: the viewport counts as its middle 30% band only,
+    // so the effects stop while the next page (Work) is still coming in instead of competing with it
+    const ioPause = new IntersectionObserver(
+      ([entry]) => {
+        root.classList.toggle('is-paused', !entry.isIntersecting)
+        pauseAnimations(root, !entry.isIntersecting)
+      },
+      { rootMargin: '-35% 0px -35% 0px' },
+    )
+    ioPause.observe(root)
+    return () => { io.disconnect(); ioPause.disconnect() }
   }, [render])
 
   /* ---------- eased following (drag + wheel) ---------- */
@@ -2483,6 +2509,11 @@ export default function TechStack() {
       window.removeEventListener('keydown', onKey)
       openerRef.current?.focus?.({ preventScroll: true })
     }
+  }, [groupOpen])
+  // the fixed site nav sat on top of this panel and covered its close button, so hide the nav while the panel is open
+  useEffect(() => {
+    document.documentElement.classList.toggle('tech-open', groupOpen)
+    return () => document.documentElement.classList.remove('tech-open')
   }, [groupOpen])
   const closeGroup = () => { setPanelShown(false); setTimeout(() => setGroupOpen(false), 300) }
 

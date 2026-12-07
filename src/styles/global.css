@@ -34,7 +34,11 @@ main { position: relative; z-index: 10; }
 #c-label.show { opacity: 1; }
 
 /* ---------- navigation ---------- */
-nav.site-nav { position: fixed; top: 0; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: calc(2rem + env(safe-area-inset-top, 0px)) 5vw 2rem; transition: background .5s, padding .5s; }
+nav.site-nav { position: fixed; top: 0; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: calc(2rem + env(safe-area-inset-top, 0px)) 5vw 2rem; transition: background .5s, padding .5s, opacity .25s, visibility .25s; }
+/* a Work project panel is open: the fixed nav sits above it and was covering the close button, so hide it meanwhile */
+html.work-open nav.site-nav, html.tech-open nav.site-nav, html.assistant-open nav.site-nav { opacity: 0; visibility: hidden; pointer-events: none; }
+/* menu open: the menu panel (z 150) was covering the nav, so its close (X) button was invisible; lift the nav above it */
+html.menu-open nav.site-nav { z-index: 160; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent; }
 nav.site-nav.scrolled { background: rgba(var(--bg-rgb), .72); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(var(--text-rgb), .06); padding-top: calc(1.2rem + env(safe-area-inset-top, 0px)); padding-bottom: 1.2rem; }
 .brand { font-family: var(--font-head); font-weight: 700; font-size: clamp(.78rem, 1.5vw, 1.1rem); letter-spacing: .15em; text-transform: uppercase; white-space: nowrap; }
 .nav-right { display: flex; align-items: center; gap: 2rem; }

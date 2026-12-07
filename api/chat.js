@@ -4,6 +4,8 @@ import { SYSTEM_PROMPT } from './_knowledge.js'
 import { cleanMessages, trimToSentence, pickGo } from './_lib.js'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+// Tried in order if the first model is overloaded (503), rate limited (429) or unavailable (404).
+const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash']
 
 // Best-effort per-visitor limit (memory is per serverless instance, so it only slows down casual abuse).
 const WINDOW_MS = 60_000
@@ -33,28 +35,31 @@ export default async function handler(req, res) {
   }
 
   try {
-    const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': process.env.GEMINI_API_KEY, // header, not URL, so it never lands in logs
-      },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
-        generationConfig: {
-          temperature: 0.8,
-          maxOutputTokens: 1024,
-          thinkingConfig: { thinkingBudget: 0 }, // short chat answers: do not spend the token budget on hidden thinking
+    const models = [MODEL, ...FALLBACK_MODELS.filter((m) => m !== MODEL)]
+    let geminiRes
+    for (const model of models) {
+      const generationConfig = { temperature: 0.8, maxOutputTokens: 1024 }
+      // thinkingBudget 0 keeps short chat answers from burning tokens on hidden thinking; only 2.5 models accept it.
+      if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 }
+      geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': process.env.GEMINI_API_KEY, // header, not URL, so it never lands in logs
         },
-      }),
-    })
-
-    if (!geminiRes.ok) {
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+          generationConfig,
+        }),
+      })
+      if (geminiRes.ok) break
       // Log the real error server-side only; never send it to the browser.
-      console.error('Gemini API error:', geminiRes.status, await geminiRes.text())
-      return res.status(502).json({ error: 'Upstream error' })
+      console.error('Gemini API error:', model, geminiRes.status, await geminiRes.text())
+      if (![404, 429, 500, 503].includes(geminiRes.status)) break // bad key / bad request: another model will not help
     }
+
+    if (!geminiRes.ok) return res.status(502).json({ error: 'Upstream error' })
 
     const data = await geminiRes.json()
     const candidate = data.candidates?.[0]

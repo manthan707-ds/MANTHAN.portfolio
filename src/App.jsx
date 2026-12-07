@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { sound } from './lib/audio';
 import SoundToggle from './components/SoundToggle';
 import Preloader from './components/Preloader';
@@ -15,6 +15,22 @@ import OnePage from './components/OnePage';
 // three.js lives in its own file that loads while the preloader plays, so the main bundle parses faster
 const HeroScene = lazy(() => import('./components/HeroScene'));
 
+// All five pages in one memoised block. App changes state when the Work section scrolls in/out and when a project
+// panel opens; without this, every one of those changes re-rendered the whole site (Tech Stack included) in one go.
+const Pages = memo(function Pages({ loaded, onModalChange }) {
+  return (
+    <main>
+      <Hero loaded={loaded} />          {/* #hero       */}
+      <About />                          {/* #about      */}
+      <TechStack />                      {/* #tech-stack */}
+      <Work contactHref="#contact" onModalChange={onModalChange} />    {/* #work       */}
+      <div id="contact">                 {/* #contact: last page */}
+        <ContactAssistant />
+      </div>
+    </main>
+  );
+});
+
 export default function App() {
   const [loaded, setLoaded] = useState(false); // flips to true when the preloader hands off
   const [workOpen, setWorkOpen] = useState(false); // a Work project panel is open
@@ -22,16 +38,21 @@ export default function App() {
   // transition sound: the moment loading hits 100% and the hero animation pops in
   useEffect(() => { if (loaded) sound.play('transition'); }, [loaded]);
 
-  // projects.mp3 while the Work section is on screen or a project panel is open; main.mp3 everywhere else
-  const [workVisible, setWorkVisible] = useState(false);
+  // projects.mp3 while the Work section is on screen or a project panel is open; main.mp3 everywhere else.
+  // Tracked in a ref (not state) so scrolling in/out of Work does not re-render the page.
+  const zone = useRef({ visible: false, open: false });
+  const syncZone = () => sound.setZone(zone.current.visible || zone.current.open ? 'projects' : 'main');
   useEffect(() => {
     const el = document.getElementById('work');
     if (!el || !('IntersectionObserver' in window)) return undefined;
-    const io = new IntersectionObserver(([e]) => setWorkVisible(e.intersectionRatio > 0.3), { threshold: [0, 0.3, 0.6, 1] });
+    const io = new IntersectionObserver(([e]) => { zone.current.visible = e.intersectionRatio > 0.3; syncZone(); }, { threshold: [0, 0.3, 0.6, 1] });
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  useEffect(() => { sound.setZone(workVisible || workOpen ? 'projects' : 'main'); }, [workVisible, workOpen]);
+  const onModalChange = useCallback((open) => {
+    zone.current.open = open; syncZone(); setWorkOpen(open);
+    document.documentElement.classList.toggle('work-open', open); // hides the nav so it cannot cover the panel's close button
+  }, []);
 
   // Once the hero has scrolled away, the fixed background layers (3D canvas, glow, vignette) are hidden behind
   // solid pages anyway. Hiding them stops the browser from compositing them on every scroll frame.
@@ -61,15 +82,7 @@ export default function App() {
       <OnePage hidden={!loaded || workOpen} />   {/* makes the whole site feel like one continuous page */}
       <AssistantFab show={loaded && !workOpen} />   {/* assistant button on every page */}
 
-      <main>
-        <Hero loaded={loaded} />          {/* #hero       */}
-        <About />                          {/* #about      */}
-        <TechStack />                      {/* #tech-stack */}
-        <Work contactHref="#contact" onModalChange={setWorkOpen} />    {/* #work       */}
-        <div id="contact">                 {/* #contact: last page */}
-          <ContactAssistant />
-        </div>
-      </main>
+      <Pages loaded={loaded} onModalChange={onModalChange} />
     </div>
   );
 }
