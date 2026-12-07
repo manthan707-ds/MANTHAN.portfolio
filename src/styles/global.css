@@ -1,4 +1,4 @@
-/* Global layers, navigation, menu, cursor, next-section placeholder */
+/* Global layers, navigation, menu, next-section placeholder */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { height: 100%; overflow-x: clip; scroll-padding-top: env(safe-area-inset-top, 0px); scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
@@ -22,16 +22,6 @@ html.hero-gone .glow { animation-play-state: paused; }
 @keyframes breathe { from { opacity: .55; transform: scale(1); } to { opacity: 1; transform: scale(1.06); } }
 main { position: relative; z-index: 10; }
 
-/* ---------- custom cursor (fine pointers only) ---------- */
-.cursor-on, .cursor-on * { cursor: none; }
-#c-dot, #c-ring, #c-label { position: fixed; left: 0; top: 0; pointer-events: none; will-change: transform; display: none; }
-.cursor-on #c-dot, .cursor-on #c-ring, .cursor-on #c-label { display: block; }
-#c-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; z-index: 100003; mix-blend-mode: difference; transition: opacity .25s; }
-#c-ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 1px solid rgba(var(--accent-rgb), .65); z-index: 100002; transition: background .3s, border-color .3s; }
-.hovering #c-ring { background: rgba(var(--accent-rgb), .16); border-color: var(--accent); }
-.hovering #c-dot { opacity: 0; }
-#c-label { z-index: 100004; background: var(--accent); color: var(--bg); font-weight: 700; font-size: .74rem; letter-spacing: .22em; text-transform: uppercase; padding: .45rem .95rem; border-radius: 100px; white-space: nowrap; opacity: 0; transition: opacity .25s; }
-#c-label.show { opacity: 1; }
 
 /* ---------- navigation ---------- */
 nav.site-nav { position: fixed; top: 0; left: 0; width: 100%; z-index: 100; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: calc(2rem + env(safe-area-inset-top, 0px)) 5vw 2rem; transition: background .5s, padding .5s, opacity .25s, visibility .25s; }

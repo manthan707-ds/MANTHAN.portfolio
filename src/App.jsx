@@ -2,7 +2,6 @@ import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from '
 import { sound } from './lib/audio';
 import SoundToggle from './components/SoundToggle';
 import Preloader from './components/Preloader';
-import Cursor from './components/Cursor';
 import Navbar from './components/Navbar';
 import Hero from './sections/Hero/Hero';
 import About from './sections/About/About';
@@ -75,7 +74,6 @@ export default function App() {
       <div className="vignette" aria-hidden="true" />
       <div className="grain" aria-hidden="true" />
 
-      <Cursor />
       <Preloader onExit={() => setLoaded(true)} />
       <Navbar />
       <SoundToggle show={loaded} />
