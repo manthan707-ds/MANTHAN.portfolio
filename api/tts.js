@@ -7,10 +7,9 @@ const VOICE = process.env.GEMINI_TTS_VOICE || 'Algenib' // a "gravelly" prebuilt
 const STYLE = 'Speak in a soft, sweet, gentle voice of a kind young woman, slightly higher in pitch. Warm and cute, smiling as she talks, unhurried and friendly.'
 
 // Tried in order. Gemini 3.8 TTS: verbatim text in parts[].text, style in parts[].speechMetadata, voice in speechConfig.voiceConfig.voice.
-const ATTEMPTS = [
-  { model: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts', shape: 'new' },
-  { model: 'gemini-3.8-flash-lite-tts', shape: 'new' },
-]
+// The Flash-Lite TTS model is built for low latency (real-time voice agents), so it goes first; the full Flash TTS is the backup.
+const ATTEMPTS = [...new Set([process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'])]
+  .map((model) => ({ model, shape: 'new' }))
 
 function buildBody(shape, text) {
   if (shape === 'new') {
@@ -27,7 +26,7 @@ function buildBody(shape, text) {
 
 // Best-effort per-visitor limit (memory is per serverless instance), tighter than chat because audio costs more.
 const WINDOW_MS = 60_000
-const MAX_PER_WINDOW = 12
+const MAX_PER_WINDOW = 24 // each spoken answer uses up to 2 requests (see src/lib/voice.js)
 const hits = new Map()
 function limited(ip) {
   const now = Date.now()
@@ -49,11 +48,15 @@ export default async function handler(req, res) {
 
   try {
     for (const { model, shape } of ATTEMPTS) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-        body: JSON.stringify(buildBody(shape, text)),
-      })
+      let r
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+          body: JSON.stringify(buildBody(shape, text)),
+          signal: AbortSignal.timeout(9000), // do not leave the visitor waiting on a stuck request
+        })
+      } catch (err) { console.error('Gemini TTS request failed or timed out:', model, err?.name || err); continue }
       if (!r.ok) {
         console.error('Gemini TTS error:', model, r.status, (await r.text()).slice(0, 300)) // server log only
         if (r.status === 401 || r.status === 403) break // bad key or no access: other models will not help

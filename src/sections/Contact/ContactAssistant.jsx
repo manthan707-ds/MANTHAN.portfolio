@@ -212,13 +212,17 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
       r = { a: ERROR_TEXT, err: true };
     }
     if (!alive.current) return;
+    // Spoken questions: wait until her voice is ready (at most 5 s), so the words appear when she starts talking, not before.
+    const spoken = !!(opts.spoken && voiceSupported && !r.err);
+    if (spoken) await Promise.race([speak(r.a), sleep(5000)]);
+    if (!alive.current) return;
     setTyping(false);
     flashMood(r.err ? "sad" : "happy", r.err ? 2600 : 1500);
-    if (opts.spoken && voiceSupported) speak(r.a); // spoken only for questions asked with the mic
+    if (opts.spoken && voiceSupported && r.err) speak(r.a);
     setMessages((m) => [...m, { who: "bot", text: "" }]);
     const words = r.a.split(" ");
     for (let n = 1; n <= words.length; n++) {
-      if (n > 1) await sleep(s.reduced ? 0 : 14);
+      if (n > 1) await sleep(s.reduced ? 0 : spoken ? 240 : 14); // spoken answers appear at about the pace she talks
       if (!alive.current) return;
       const text = words.slice(0, n).join(" ");
       setMessages((m) => { const c = m.slice(); c[c.length - 1] = { ...c[c.length - 1], text }; return c; });
