@@ -218,7 +218,7 @@ export default function ContactAssistant({ fullscreen = false, captureWheel = fa
     setMessages((m) => [...m, { who: "bot", text: "" }]);
     const words = r.a.split(" ");
     for (let n = 1; n <= words.length; n++) {
-      if (n > 1) await sleep(s.reduced ? 0 : 32);
+      if (n > 1) await sleep(s.reduced ? 0 : 14);
       if (!alive.current) return;
       const text = words.slice(0, n).join(" ");
       setMessages((m) => { const c = m.slice(); c[c.length - 1] = { ...c[c.length - 1], text }; return c; });
