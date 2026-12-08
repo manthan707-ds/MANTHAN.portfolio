@@ -10,7 +10,7 @@ An immersive, single-page developer portfolio with a real-time 3D hero, scroll-d
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
 [![Three.js](https://img.shields.io/badge/Three.js-0.160-000000?logo=threedotjs&logoColor=white)](https://threejs.org)
 [![GSAP](https://img.shields.io/badge/GSAP-3-88CE02?logo=greensock&logoColor=black)](https://gsap.com)
-[![Gemini](https://img.shields.io/badge/Google%20Gemini-2.5%20Flash-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev)
+[![Gemini](https://img.shields.io/badge/Google%20Gemini-3.8%20Flash-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev)
 [![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com)
 
 [**Live Demo**](https://manthan-portfolio-phi.vercel.app/) · [**Report a Bug**](https://github.com/manthan707-ds/MANTHAN.portfolio/issues) · [**Connect on LinkedIn**](https://www.linkedin.com/in/manthan-ghodkhande/)
@@ -72,7 +72,7 @@ Instead of a template, almost every effect is **hand-written**: the 3D scene, th
 | **Styling** | Plain CSS with a design-token file (no CSS framework) |
 | **Audio** | Browser `Audio` API (custom engine, no library) |
 | **Backend** | Serverless function (Node.js, Vercel-style `/api`) |
-| **AI** | Google Gemini API (`gemini-2.5-flash`) with a system-prompt knowledge base |
+| **AI** | Google Gemini API (`gemini-3.8-flash`) with a system-prompt knowledge base |
 | **Fonts** | Syncopate, Rajdhani, Orbitron, Pixelify Sans, DM Sans, DM Mono (Google Fonts) |
 | **Deployment** | Vercel |
 
@@ -161,7 +161,7 @@ Open the address Vite prints (usually `http://localhost:5173`).
 | Variable | Required | Description |
 |---|---|---|
 | `GEMINI_API_KEY` | For the assistant | Your Google Gemini API key |
-| `GEMINI_MODEL` | No | Override the model (default: `gemini-2.5-flash`) |
+| `GEMINI_MODEL` | No | Override the model (default: `gemini-3.8-flash`) |
 
 ## Deployment (Vercel)
 

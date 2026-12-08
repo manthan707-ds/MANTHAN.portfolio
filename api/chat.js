@@ -1,11 +1,13 @@
 // POST /api/chat   body: { messages: [{ role: 'user' | 'assistant', content }] }   ->   { reply, go? }
 // The Gemini key lives only here (process.env.GEMINI_API_KEY). It is never sent to the browser.
+// Works with both key styles: the new AI Studio "AQ." auth keys and older "AIza" keys (both go in the x-goog-api-key header).
 import { SYSTEM_PROMPT } from './_knowledge.js'
 import { cleanMessages, trimToSentence, pickGo } from './_lib.js'
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-// Tried in order if the first model is overloaded (503), rate limited (429) or unavailable (404).
-const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.0-flash']
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
+// Tried in order if the first model is overloaded (503), rate limited (429), not enabled for this key (403) or unavailable (404).
+// gemini-2.0-flash is shut down and gemini-2.5-flash is being routed to a newer model, so the chain is Gemini 3.x only.
+const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite']
 
 // Best-effort per-visitor limit (memory is per serverless instance, so it only slows down casual abuse).
 const WINDOW_MS = 60_000
@@ -39,8 +41,11 @@ export default async function handler(req, res) {
     let geminiRes
     for (const model of models) {
       const generationConfig = { temperature: 0.8, maxOutputTokens: 1024 }
-      // thinkingBudget 0 keeps short chat answers from burning tokens on hidden thinking; only 2.5 models accept it.
-      if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 }
+      // Short chat answers should not burn tokens on hidden thinking.
+      // Gemini 3.x uses thinkingLevel ('low' is supported by 3.8 Flash, 3.6 Flash and 3.5 Flash-Lite; 'minimal' is not on 3.8).
+      // Older 2.5 models use thinkingBudget instead.
+      if (model.startsWith('gemini-3')) generationConfig.thinkingConfig = { thinkingLevel: 'low' }
+      else if (model.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 }
       geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: {
@@ -56,7 +61,7 @@ export default async function handler(req, res) {
       if (geminiRes.ok) break
       // Log the real error server-side only; never send it to the browser.
       console.error('Gemini API error:', model, geminiRes.status, await geminiRes.text())
-      if (![404, 429, 500, 503].includes(geminiRes.status)) break // bad key / bad request: another model will not help
+      if (![403, 404, 429, 500, 503].includes(geminiRes.status)) break // 400 / 401 = bad request or bad key: another model will not help
     }
 
     if (!geminiRes.ok) return res.status(502).json({ error: 'Upstream error' })

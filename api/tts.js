@@ -6,11 +6,10 @@ import { cleanSpeechText, pcmToWav } from './_lib.js'
 const VOICE = process.env.GEMINI_TTS_VOICE || 'Algenib' // a "gravelly" prebuilt voice; try Alnilam or Orus (firm) or Charon (deep) if you prefer
 const STYLE = 'Speak in a soft, sweet, gentle voice of a kind young woman, slightly higher in pitch. Warm and cute, smiling as she talks, unhurried and friendly.'
 
-// Tried in order. Gemini TTS is still changing, so the request shape is tried two ways before giving up.
+// Tried in order. Gemini 3.8 TTS: verbatim text in parts[].text, style in parts[].speechMetadata, voice in speechConfig.voiceConfig.voice.
 const ATTEMPTS = [
   { model: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts', shape: 'new' },
   { model: 'gemini-3.8-flash-lite-tts', shape: 'new' },
-  { model: 'gemini-2.5-flash-preview-tts', shape: 'legacy' },
 ]
 
 function buildBody(shape, text) {
